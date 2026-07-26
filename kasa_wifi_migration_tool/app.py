@@ -278,11 +278,16 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 def main() -> None:
     """Console entry point: `kasa-wifi [port]` — serves the UI on localhost."""
     import sys as _sys
+    import threading
+    import webbrowser
 
     import uvicorn
 
     port = int(_sys.argv[1]) if len(_sys.argv) > 1 else int(os.environ.get("PORT", "8484"))
-    print(f"kasa-wifi-migration-tool — open http://localhost:{port}")
+    url = f"http://localhost:{port}"
+    print(f"kasa-wifi-migration-tool — {url}")
+    if not os.environ.get("KASA_WIFI_NO_BROWSER"):
+        threading.Timer(1.5, webbrowser.open, [url]).start()
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="info")
 
 

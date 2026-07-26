@@ -122,11 +122,12 @@ The tool keeps working after devices cross VLANs, with two requirements on your 
 - Some older models reportedly ignore the WiFi-change command
   (HS200/HS210/HS103/HS105/HS107/KP400 in community reports). The failure mode is
   harmless: the device just stays where it is. Test one device first.
-- Tapo devices and newest-firmware Kasa devices (KLAP protocol) require your TP-Link
-  account credentials for local control: set `KASA_USERNAME` / `KASA_PASSWORD` before
-  starting the tool and they are discovered and moved like any other device. The
-  WiFi-change commands are implemented for them in python-kasa, though this tool's
-  author has primarily exercised the classic Kasa models listed above.
+- Tapo devices and newest-firmware Kasa devices (KLAP protocol) only talk to the tool
+  after a TP-Link login. Click **TP-Link account** in the settings bar and enter the
+  same email and password you use in the Kasa/Tapo app; those devices then appear and
+  move like any other. (Headless alternative: `KASA_USERNAME` / `KASA_PASSWORD` env
+  vars.) The WiFi-change commands are implemented for them in python-kasa, though this
+  tool's author has primarily exercised the classic Kasa models listed above.
 - `DISCOVERY_TARGET` env var overrides the discovery broadcast address
   (default `255.255.255.255`) for multihomed machines.
 - The tool keeps one cache file, `~/.kasa-wifi/known_devices.json`, remembering

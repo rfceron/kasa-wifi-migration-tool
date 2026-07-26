@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "kasa-wifi-migration-tool"
-version = "1.1.1"
+version = "1.2.0"
 description = "Move TP-Link Kasa devices to a new WiFi network from a web UI, no factory resets"
 readme = "README.md"
 license = "GPL-3.0-or-later"

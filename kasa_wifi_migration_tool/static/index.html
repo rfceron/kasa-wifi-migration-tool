@@ -287,8 +287,9 @@
       <button id="acctSave">Save account</button>
       <button class="ghost" id="acctForget">Forget</button>
       <p class="hint">Newer Kasa and Tapo devices only talk to the tool after a TP-Link login — the same
-        email and password as the Kasa/Tapo app. Kept in this browser; sent only to your devices.
-        If those devices still don't appear after saving, re-check the spelling (both are case-sensitive).</p>
+        email and password as the Kasa/Tapo app. Kept only for this browser session (closing the tab
+        forgets it) and sent only to your devices. If those devices still don't appear after saving,
+        re-check the spelling (both are case-sensitive).</p>
     </div>
   </div>
 
@@ -325,7 +326,17 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem("kasa-wifi") || "{}"); } catch { return {}; } },
   save(c) { localStorage.setItem("kasa-wifi", JSON.stringify(c)); },
 };
-let cfg = store.load();          // {ssid, password, account: {username, password}}
+let cfg = store.load();          // {ssid, password} — WiFi settings, kept in this browser
+
+/* The TP-Link account is more sensitive than the WiFi password, so it lives in
+   sessionStorage only: refreshes keep it, closing the tab forgets it. */
+const acctStore = {
+  load() { try { return JSON.parse(sessionStorage.getItem("kasa-wifi-account") || "null"); } catch { return null; } },
+  save(a) { a ? sessionStorage.setItem("kasa-wifi-account", JSON.stringify(a)) : sessionStorage.removeItem("kasa-wifi-account"); },
+};
+let account = acctStore.load();
+if (cfg.account) { delete cfg.account; store.save(cfg); }  // purge logins saved by older versions
+
 let TARGET = cfg.ssid || null;
 let HOME = "This network";       // origin label, refined once the server reports its IP
 let hostPrefix = null;           // e.g. "192.168.10." — the app machine's /24, for spotting moved devices
@@ -784,15 +795,15 @@ async function bulkMigrate(targets) {
 /* ── TP-Link account (only needed for newer Kasa/Tapo devices) ── */
 function renderAccount() {
   const t = $("#acctToggle");
-  t.innerHTML = cfg.account ? `TP-Link account <span class="ok">✓</span>` : "TP-Link account";
-  $("#acctUser").value = cfg.account?.username || "";
+  t.innerHTML = account ? `TP-Link account <span class="ok">✓</span>` : "TP-Link account";
+  $("#acctUser").value = account?.username || "";
 }
 
 async function pushAccount() {
   try {
     await fetch("/api/credentials", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cfg.account || {}),
+      body: JSON.stringify(account || {}),
     });
   } catch { /* server not up yet; discovery will simply skip locked devices */ }
 }
@@ -809,8 +820,8 @@ $("#acctSave").addEventListener("click", async () => {
     note("Enter the TP-Link account email and password, then Save account.", true);
     return;
   }
-  cfg.account = { username, password };
-  store.save(cfg);
+  account = { username, password };
+  acctStore.save(account);
   await pushAccount();
   renderAccount();
   $("#acctRow").hidden = true;
@@ -819,8 +830,8 @@ $("#acctSave").addEventListener("click", async () => {
 });
 
 $("#acctForget").addEventListener("click", async () => {
-  delete cfg.account;
-  store.save(cfg);
+  account = null;
+  acctStore.save(null);
   $("#acctPw").value = "";
   await pushAccount();
   renderAccount();
@@ -831,7 +842,7 @@ $("#acctForget").addEventListener("click", async () => {
 $("#rescan").addEventListener("click", loadDevices);
 initConfig();
 renderAccount();
-(cfg.account ? pushAccount() : Promise.resolve()).then(loadDevices);
+(account ? pushAccount() : Promise.resolve()).then(loadDevices);
 </script>
 </body>
 </html>

@@ -1,0 +1,90 @@
+name: Release builds
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-14
+            asset: kasa-wifi-macos
+            sep: ":"
+          - os: ubuntu-latest
+            asset: kasa-wifi-linux
+            sep: ":"
+          - os: windows-latest
+            asset: kasa-wifi-windows
+            sep: ";"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build single-file app
+        run: |
+          pip install . pyinstaller
+          pyinstaller --onefile --name kasa-wifi --add-data "kasa_wifi_migration_tool/static${{ matrix.sep }}kasa_wifi_migration_tool/static" run_entry.py
+
+      - name: Smoke test (unix)
+        if: runner.os != 'Windows'
+        run: |
+          KASA_WIFI_NO_BROWSER=1 ./dist/kasa-wifi &
+          for i in $(seq 1 30); do curl -sf http://localhost:8484/ > /dev/null && break; sleep 1; done
+          curl -sf http://localhost:8484/ > /dev/null
+          kill %1
+
+      - name: Smoke test (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:KASA_WIFI_NO_BROWSER = "1"
+          $p = Start-Process -FilePath dist\kasa-wifi.exe -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            try { Invoke-WebRequest -UseBasicParsing http://localhost:8484/ | Out-Null; $ok = $true; break }
+            catch { Start-Sleep -Seconds 1 }
+          }
+          Stop-Process -Id $p.Id
+          if (-not $ok) { exit 1 }
+
+      - name: Package (unix)
+        if: runner.os != 'Windows'
+        run: cd dist && zip ../${{ matrix.asset }}.zip kasa-wifi
+
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Copy-Item dist\kasa-wifi.exe ${{ matrix.asset }}.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: |
+            ${{ matrix.asset }}.zip
+            ${{ matrix.asset }}.exe
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            kasa-wifi-*.zip
+            kasa-wifi-*.exe
+          generate_release_notes: true

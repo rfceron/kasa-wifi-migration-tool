@@ -496,6 +496,7 @@ function render() {
     rows.innerHTML = `<div class="empty">NO KASA DEVICES FOUND</div>`;
     return;
   }
+  // devices that still need moving float to the top; alphabetical within each group
   const sorted = [...devices].sort((a, b) =>
     (onTarget(a) - onTarget(b)) || (a.alias || "").localeCompare(b.alias || ""));
   for (const d of sorted) {

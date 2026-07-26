@@ -126,9 +126,23 @@ async def _sta_ssid(dev: Device) -> str | None:
     return None
 
 
+def _display_alias(dev: Device) -> str | None:
+    """Multi-function devices (fan+light switches, power strips) often have no
+    name on the parent — the names live on the child endpoints."""
+    if dev.alias:
+        return dev.alias
+    try:
+        names = [c.alias for c in dev.children if c.alias]
+        if names:
+            return " / ".join(names)
+    except Exception:
+        pass
+    return None
+
+
 def _serialize(dev: Device, ssid: str | None) -> dict:
     return {
-        "alias": dev.alias,
+        "alias": _display_alias(dev),
         "model": dev.model,
         "host": dev.host,
         "mac": dev.mac,

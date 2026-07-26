@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kasa-wifi-migration-tool</title>
+<style>
+  :root {
+    --bg: #0a090e;
+    --panel: #120f17;
+    --panel-2: #171320;
+    --line: rgba(255, 255, 255, 0.07);
+    --ink: #e9e6f2;
+    --dim: #8b8499;
+    --purple: #a06bff;
+    --purple-deep: #7c3aed;
+    --orange: #ff7a1a;
+    --green: #37d67f;
+    --red: #ff4d5e;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    font-family: var(--sans);
+    color: var(--ink);
+    min-height: 100vh;
+    background:
+      radial-gradient(1200px 400px at 50% -10%, rgba(124, 58, 237, 0.08), transparent),
+      var(--bg);
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+
+  /* ── Masthead ───────────────────────────────────── */
+  h1.title {
+    font-family: var(--mono); font-weight: 700; font-size: 1.8rem;
+    letter-spacing: 0.02em; margin-bottom: 1.1rem;
+  }
+  header {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: 0.9rem;
+  }
+  .eyebrow {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.35em;
+    color: var(--purple); text-transform: uppercase;
+  }
+  .route {
+    font-family: var(--mono); font-weight: 600; font-size: 1.15rem;
+    letter-spacing: 0.06em; margin-top: 0.4rem;
+  }
+  .route .route-to { color: var(--orange); }
+  .route .arrow { color: var(--dim); font-weight: 400; padding: 0 0.35em; }
+  .clock {
+    font-family: var(--mono); font-size: 1.35rem; color: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  button {
+    font-family: var(--sans); font-size: 0.85rem; font-weight: 500;
+    color: var(--ink); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 6px;
+    padding: 0.5rem 0.9rem; cursor: pointer;
+  }
+  button:hover { border-color: rgba(255, 255, 255, 0.22); }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--purple); outline-offset: 2px;
+  }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--orange); border-color: var(--orange); color: #170d04; font-weight: 600; }
+  button.primary:hover { background: #ff9142; }
+  button.ghost { color: var(--dim); background: none; border: none; }
+  button.icon {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0.5rem 0.6rem;
+  }
+  button.icon svg { display: block; }
+  @media (prefers-reduced-motion: no-preference) {
+    button.icon.spinning svg { animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  }
+
+  input[type="password"], input[type="text"], select {
+    font-family: var(--mono); font-size: 0.85rem; color: var(--ink);
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: 0.5rem 0.7rem;
+  }
+  select { appearance: none; padding-right: 1.8rem;
+    background-image: linear-gradient(45deg, transparent 50%, var(--dim) 50%),
+                      linear-gradient(135deg, var(--dim) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 55%, calc(100% - 9px) 55%;
+    background-size: 5px 5px; background-repeat: no-repeat;
+  }
+
+  /* ── WiFi settings bar (the top menu) ───────────── */
+  .controls {
+    display: flex; align-items: flex-end; gap: 1.25rem; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 0.9rem 1.1rem 1rem; margin-bottom: 1.1rem;
+    position: relative; overflow: hidden;
+  }
+  .controls::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, var(--purple-deep), var(--orange));
+  }
+  .ctl { display: grid; gap: 0.35rem; }
+  .ctl label {
+    font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.25em;
+    color: var(--purple); text-transform: uppercase;
+  }
+  .ctl-row { display: flex; gap: 0.5rem; align-items: center; }
+  #dest { min-width: 12rem; }
+  .saved { font-family: var(--mono); font-size: 0.82rem; color: var(--dim); padding: 0.5rem 0; }
+  .saved b { color: var(--green); font-weight: 600; }
+  .controls .spacer { flex: 1; }
+  .ctl-note { font-size: 0.75rem; color: var(--dim); width: 100%; }
+  .ctl-note.err { color: var(--red); }
+  .controls.attention { animation: pulse 0.9s ease-out 2; }
+  @keyframes pulse { 0% { border-color: var(--orange); } 100% { border-color: var(--line); } }
+
+  .subhead {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;
+  }
+  .subhead p { font-size: 0.85rem; color: var(--dim); max-width: 44rem; }
+
+  /* ── The board ──────────────────────────────────── */
+  .board {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; overflow: hidden; position: relative;
+  }
+  .board::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+    background: linear-gradient(90deg, var(--orange), var(--purple-deep));
+    z-index: 1;
+  }
+  .board-head, .row {
+    display: grid;
+    grid-template-columns: 15.5rem 1fr 7rem 8.2rem 4.2rem 6.5rem;
+    gap: 0.75rem; align-items: center; padding: 0.7rem 1.1rem;
+  }
+  .board-head {
+    font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.22em;
+    text-transform: uppercase; color: var(--dim);
+    border-bottom: 1px solid var(--line); background: var(--panel-2);
+  }
+  .row { border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: none; }
+  .row .alias { font-weight: 600; }
+  .row .meta { font-family: var(--mono); font-size: 0.78rem; color: var(--dim); }
+  .row .cell-action { text-align: right; }
+
+  /* split-flap status tiles — wraps instead of truncating */
+  .flap { display: inline-flex; flex-wrap: wrap; gap: 2px; row-gap: 3px; }
+  .flap span {
+    font-family: var(--mono); font-size: 0.72rem; font-weight: 600;
+    line-height: 1.5; min-width: 0.62rem; text-align: center;
+    background: #07060a; border-radius: 2px; padding: 1px 1px;
+    color: var(--purple);
+    box-shadow: inset 0 -0.55em 0 rgba(255, 255, 255, 0.025);
+  }
+  .flap.arrived span { color: var(--green); }
+  .flap span.gap { background: none; box-shadow: none; min-width: 0.35rem; }
+
+  .signal { font-family: var(--mono); font-size: 0.78rem; color: var(--dim); }
+  .bars { color: var(--ink); letter-spacing: 1px; }
+
+  /* ── Progress panels ────────────────────────────── */
+  .detail {
+    grid-column: 1 / -1; background: var(--panel-2);
+    border-top: 1px dashed var(--line); margin: 0 -1.1rem -0.7rem;
+    padding: 1.1rem 1.35rem 1.35rem;
+  }
+  .detail h3, .bulk h3 {
+    font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.25em;
+    text-transform: uppercase; color: var(--purple); margin-bottom: 0.8rem;
+  }
+  .bulk {
+    background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 1.1rem 1.35rem 1.35rem; margin-bottom: 1rem;
+  }
+  .steps { list-style: none; display: grid; gap: 0.45rem; max-width: 40rem; }
+  .steps li {
+    font-family: var(--mono); font-size: 0.8rem; color: var(--dim);
+    display: flex; gap: 0.6rem; align-items: baseline;
+  }
+  .steps li.done { color: var(--ink); }
+  .steps li.active { color: var(--purple); }
+  .steps li.ok { color: var(--green); }
+  .steps li.bad { color: var(--red); }
+  .hint { font-size: 0.78rem; color: var(--dim); margin-top: 0.7rem; }
+  .err { color: var(--red); font-size: 0.82rem; }
+
+  /* ── Boarding pass modal ────────────────────────── */
+  dialog {
+    margin: auto;
+    background: var(--panel); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 12px;
+    padding: 0; max-width: 24rem; width: calc(100vw - 2rem);
+  }
+  dialog::backdrop { background: rgba(5, 4, 8, 0.78); }
+  .pass { padding: 1.4rem 1.5rem 1.5rem; border-top: 3px solid; border-image: linear-gradient(90deg, var(--purple-deep), var(--orange)) 1; }
+  .pass .eyebrow { margin-bottom: 1rem; }
+  .pass .legs { display: flex; align-items: center; gap: 0.9rem; margin: 0.9rem 0 1.1rem; }
+  .pass .leg { flex: 1; }
+  .pass .leg small {
+    display: block; font-family: var(--mono); font-size: 0.6rem;
+    letter-spacing: 0.2em; color: var(--dim); margin-bottom: 0.25rem;
+  }
+  .pass .leg strong { font-family: var(--mono); font-size: 0.95rem; font-weight: 600; }
+  .pass .leg.to strong { color: var(--orange); }
+  .pass .plane { color: var(--dim); }
+  .pass .facts {
+    border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line);
+    padding: 0.8rem 0; margin-bottom: 0.9rem;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem 1rem;
+  }
+  .pass .facts div small { display: block; font-size: 0.65rem; color: var(--dim); letter-spacing: 0.08em; text-transform: uppercase; }
+  .pass .facts div span { font-family: var(--mono); font-size: 0.8rem; }
+  .pass p.note { font-size: 0.78rem; color: var(--dim); margin-bottom: 1.1rem; }
+  .pass .actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+  .empty, .loading {
+    padding: 2.5rem 1rem; text-align: center; color: var(--dim);
+    font-family: var(--mono); font-size: 0.85rem; letter-spacing: 0.08em;
+  }
+  footer { margin-top: 1.1rem; font-size: 0.75rem; color: var(--dim); }
+  footer a { color: inherit; text-decoration: none; }
+  footer a:hover { color: var(--orange); }
+
+  @media (max-width: 900px) {
+    .board-head { display: none; }
+    .row { grid-template-columns: 1fr auto; }
+    .row .cell-model, .row .cell-mac, .row .cell-signal { display: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .detail { animation: unfold 160ms ease-out; }
+    @keyframes unfold { from { opacity: 0; transform: translateY(-3px); } }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .controls.attention { animation: none; border-color: var(--orange); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="title">kasa-wifi-migration-tool</h1>
+  <header>
+    <div>
+      <div class="eyebrow">WiFi migration</div>
+      <div class="route"><span id="routeFrom">This network</span><span class="arrow">→</span><span class="route-to" id="routeTo">…</span></div>
+    </div>
+    <div class="clock" id="clock">--:--:--</div>
+  </header>
+
+  <div class="controls" id="controls">
+    <div class="ctl">
+      <label for="dest">Destination WiFi</label>
+      <div class="ctl-row">
+        <select id="dest"></select>
+        <button class="icon" id="listWifis" aria-label="Scan for WiFi networks"
+          title="Scan the air for every visible network (asks one of your devices)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="ctl">
+      <label>Password</label>
+      <div class="ctl-row" id="pwArea"></div>
+    </div>
+    <button id="saveWifi" title="Saves these WiFi settings in this browser — does NOT move any device">Save WiFi</button>
+    <span class="spacer"></span>
+    <button class="icon" id="rescan" aria-label="Rescan devices" title="Rescan the network for devices">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+    </button>
+    <span class="ctl-note" id="ctlNote">Save WiFi only stores the settings in this browser — nothing moves until you press Move.</span>
+  </div>
+
+  <div class="subhead">
+    <p><b>Move</b> sends one device to the saved WiFi, <b>Move all</b> sends everyone not
+      already there — each after a confirmation pass. If a device can't join, it reverts
+      on its own.</p>
+    <button class="primary" id="moveAll">Move all</button>
+  </div>
+
+  <div id="bulk" class="bulk" hidden></div>
+
+  <div class="board">
+    <div class="board-head">
+      <span>Status</span><span>Device</span><span>Model</span><span>MAC</span><span>Signal</span><span></span>
+    </div>
+    <div id="rows"><div class="loading">SCANNING …</div></div>
+  </div>
+
+  <footer>made by <a href="https://github.com/rfceron" target="_blank" rel="noopener">@rfceron</a>
+    &nbsp;·&nbsp; powered by <a href="https://github.com/python-kasa/python-kasa" target="_blank"
+    rel="noopener">python-kasa</a></footer>
+</div>
+
+<dialog id="pass"></dialog>
+
+<script>
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* settings live in the browser only — no config files */
+const store = {
+  load() { try { return JSON.parse(localStorage.getItem("kasa-wifi") || "{}"); } catch { return {}; } },
+  save(c) { localStorage.setItem("kasa-wifi", JSON.stringify(c)); },
+};
+let cfg = store.load();          // {ssid, password, subnet}
+let TARGET = cfg.ssid || null;
+let HOME = "This network";       // origin label, refined once the server reports its IP
+let hostPrefix = null;           // e.g. "192.168.10." — the app machine's /24, for spotting moved devices
+let editingPw = false;
+let devices = [];
+let openIp = null;               // row with a migration progress panel
+
+/* ── clock ── */
+setInterval(() => {
+  $("#clock").textContent = new Date().toLocaleTimeString("en-GB");
+}, 1000);
+
+/* ── split-flap text ── */
+function flap(text, cls = "") {
+  const el = document.createElement("span");
+  el.className = "flap " + cls;
+  for (const ch of text) {
+    const s = document.createElement("span");
+    if (ch === " ") { s.className = "gap"; s.innerHTML = "&nbsp;"; }
+    else s.textContent = ch;
+    el.appendChild(s);
+  }
+  if (!REDUCED) shuffle(el, text);
+  return el;
+}
+const GLYPHS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·";
+function shuffle(el, finalText) {
+  let frame = 0;
+  const tiles = [...el.children];
+  const timer = setInterval(() => {
+    frame++;
+    tiles.forEach((t, i) => {
+      if (t.className === "gap") return;
+      if (frame > 3 + i * 0.8) t.textContent = finalText[i];
+      else t.textContent = GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+    });
+    if (frame > 3 + tiles.length) clearInterval(timer);
+  }, 45);
+}
+
+function bars(rssi) {
+  if (rssi == null) return "";
+  const n = rssi > -50 ? 4 : rssi > -60 ? 3 : rssi > -70 ? 2 : 1;
+  return "▂▄▆█".slice(0, n).padEnd(4, "·");
+}
+function esc(s) { const d = document.createElement("div"); d.textContent = s ?? ""; return d.innerHTML; }
+function note(msg, isErr = false) {
+  const n = $("#ctlNote");
+  n.textContent = msg;
+  n.className = "ctl-note" + (isErr ? " err" : "");
+}
+function attention() {
+  const c = $("#controls");
+  c.classList.remove("attention"); void c.offsetWidth; c.classList.add("attention");
+  c.scrollIntoView({ block: "nearest", behavior: REDUCED ? "auto" : "smooth" });
+}
+
+/* a device is "there" when it reports being on the selected WiFi */
+const onTarget = d => !!TARGET && d.ssid === TARGET;
+
+/* ── WiFi settings bar ── */
+function initConfig() {
+  $("#routeTo").textContent = TARGET || "pick a destination";
+  const dest = $("#dest");
+  if (TARGET) {
+    dest.add(new Option(TARGET, TARGET, true, true));
+  } else {
+    dest.add(new Option("— select a network —", "", true, true));
+    $("#controls").classList.add("attention");
+    scanNetworks();
+  }
+  renderPwArea();
+}
+
+function renderPwArea() {
+  const area = $("#pwArea");
+  if (cfg.password && !editingPw) {
+    area.innerHTML = `<span class="saved">saved <b>✓</b></span>
+      <button class="ghost" id="chpw">Change</button>`;
+    $("#chpw").addEventListener("click", () => { editingPw = true; renderPwArea(); });
+  } else {
+    area.innerHTML = `<input type="password" id="gpw" placeholder="WPA2 password" autocomplete="off" style="width:11rem">`;
+  }
+}
+
+async function scanNetworks() {
+  const btn = $("#listWifis");
+  btn.disabled = true; btn.classList.add("spinning");
+  note("Asking a device to scan the air — a few seconds…");
+  try {
+    const res = await fetch("/api/wifi-networks");
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const data = await res.json();
+    const dest = $("#dest");
+    dest.innerHTML = "";
+    if (!TARGET) dest.add(new Option("— select a network —", "", true, true));
+    for (const n of data.networks) {
+      dest.add(new Option(`${n.ssid}  (${n.rssi ?? "?"} dBm)`, n.ssid));
+    }
+    if (TARGET && [...dest.options].some(o => o.value === TARGET)) dest.value = TARGET;
+    note(TARGET
+      ? `${data.networks.length} networks in the air, scanned by ${data.scanned_by}'s 2.4 GHz radio — everything listed is 2.4 GHz, which is what Kasa devices need.`
+      : `${data.networks.length} networks found (all 2.4 GHz — Kasa radios can't see anything else). Pick your destination, enter its password, and Save WiFi.`,
+      !TARGET);
+  } catch (e) {
+    note(String(e), true);
+  } finally {
+    btn.disabled = false; btn.classList.remove("spinning");
+  }
+}
+$("#listWifis").addEventListener("click", scanNetworks);
+
+$("#dest").addEventListener("change", () => {
+  const v = $("#dest").value;
+  if (v && v !== TARGET) {
+    note(`${v} selected — press Save WiFi to apply. Nothing moves until you press Move.`);
+  }
+});
+
+$("#saveWifi").addEventListener("click", () => {
+  const ssid = $("#dest").value || null;
+  const pwInput = $("#gpw");
+  cfg = {
+    ssid: ssid || cfg.ssid || null,
+    password: (pwInput && pwInput.value) ? pwInput.value : cfg.password || null,
+  };
+  store.save(cfg);
+  TARGET = cfg.ssid;
+  editingPw = false;
+  $("#routeTo").textContent = TARGET || "pick a destination";
+  renderPwArea();
+  note(!TARGET ? "Saved — destination WiFi still needed."
+    : !cfg.password ? `${TARGET} saved — password still needed. (Nothing has moved.)`
+    : `${TARGET} saved in this browser. Nothing has moved — use Move / Move all when ready.`,
+    !TARGET || !cfg.password);
+  render();
+});
+
+/* ── device list ── */
+async function loadDevices() {
+  $("#rows").innerHTML = `<div class="loading">SCANNING …</div>`;
+  try {
+    const res = await fetch("/api/devices");
+    if (!res.ok) throw new Error(await res.text());
+    const data = await res.json();
+    devices = data.devices;
+    if (data.host_ip) {
+      hostPrefix = data.host_ip.split(".").slice(0, 3).join(".") + ".";
+      const net = `${hostPrefix}x`;
+      HOME = data.host_ssid ? `${data.host_ssid} (${net})` : `This network (${net})`;
+      const from = $("#routeFrom");
+      from.textContent = HOME;
+      from.title = data.host_ssid
+        ? "Network name reported by the devices on this subnet"
+        : "The network name appears here once devices on this subnet report which WiFi they're on";
+    }
+    render();
+  } catch (e) {
+    $("#rows").innerHTML = `<div class="empty">DISCOVERY FAILED — IS THE SERVER ON THE RIGHT NETWORK?<br><br>
+      <span class="err">${esc(String(e))}</span></div>`;
+  }
+}
+
+function render() {
+  const rows = $("#rows");
+  rows.innerHTML = "";
+  if (!devices.length) {
+    rows.innerHTML = `<div class="empty">NO KASA DEVICES FOUND</div>`;
+    return;
+  }
+  const sorted = [...devices].sort((a, b) =>
+    (onTarget(a) - onTarget(b)) || (a.alias || "").localeCompare(b.alias || ""));
+  for (const d of sorted) {
+    const isThere = onTarget(d);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.dataset.ip = d.host;
+
+    const status = document.createElement("span");
+    const onOrigin = !hostPrefix || d.host.startsWith(hostPrefix);
+    if (d.ssid) {
+      status.title = `The device reports it is connected to ${d.ssid}`
+        + (isThere ? " — your selected destination" : "");
+      status.appendChild(flap("ON " + d.ssid.toUpperCase(), isThere ? "arrived" : ""));
+    } else if (!onOrigin) {
+      status.title = "The device didn't report its WiFi name, but its subnet differs from this machine's";
+      status.appendChild(flap("ON ANOTHER NETWORK"));
+    } else {
+      status.title = "The device didn't report its WiFi name; it is on the same subnet as this machine";
+      status.appendChild(flap("ON THIS NETWORK"));
+    }
+
+    const name = document.createElement("span");
+    name.innerHTML = `<div class="alias">${esc(d.alias || "(unnamed)")}</div>
+                      <div class="meta">${esc(d.host)}</div>`;
+
+    const model = document.createElement("span");
+    model.className = "meta cell-model"; model.textContent = d.model || "";
+
+    const mac = document.createElement("span");
+    mac.className = "meta cell-mac"; mac.textContent = d.mac || "";
+
+    const sig = document.createElement("span");
+    sig.className = "signal cell-signal";
+    sig.innerHTML = d.rssi != null ? `<span class="bars">${bars(d.rssi)}</span> ${d.rssi}` : "—";
+
+    const action = document.createElement("span");
+    action.className = "cell-action";
+    const ready = !!TARGET && !!cfg.password;
+    const btn = document.createElement("button");
+    btn.textContent = "Move";
+    btn.disabled = isThere || !ready;
+    btn.title = !ready ? "Pick a destination WiFi, enter its password, and Save WiFi first"
+              : isThere ? "Already at the destination WiFi"
+              : "Move this device to the saved WiFi";
+    if (!isThere && ready) btn.addEventListener("click", () => requestMove(d));
+    action.appendChild(btn);
+
+    row.append(status, name, model, mac, sig, action);
+    if (openIp === d.host) {
+      const det = document.createElement("div");
+      det.className = "detail"; det.id = "detail";
+      row.appendChild(det);
+    }
+    rows.appendChild(row);
+  }
+  const allThere = devices.length > 0 && devices.every(onTarget);
+  const ready = !!TARGET && !!cfg.password;
+  const ma = $("#moveAll");
+  ma.disabled = allThere || !ready;
+  ma.title = !ready ? "Pick a destination WiFi, enter its password, and Save WiFi first"
+           : allThere ? "Every device is already at the destination WiFi" : "";
+}
+
+/* ── shared guard: settings must be complete ── */
+function settingsReady() {
+  if (TARGET && cfg.password) return true;
+  attention();
+  note(!TARGET ? "Pick a destination WiFi and Save WiFi first."
+               : `Enter the ${TARGET} password and Save WiFi first.`, true);
+  (!TARGET ? $("#dest") : $("#gpw"))?.focus();
+  return false;
+}
+
+/* ── single move: button → boarding pass → migrate ── */
+function requestMove(d) {
+  if (!settingsReady()) return;
+  const dlg = $("#pass");
+  dlg.innerHTML = `<div class="pass">
+    <div class="eyebrow">Confirm change</div>
+    <div class="legs">
+      <div class="leg"><small>From</small><strong>${esc(HOME)}</strong></div>
+      <span class="plane">→</span>
+      <div class="leg to"><small>To</small><strong>${esc(TARGET)}</strong></div>
+    </div>
+    <div class="facts">
+      <div><small>Device</small><span>${esc(d.alias || "(unnamed)")}</span></div>
+      <div><small>Model</small><span>${esc(d.model || "?")}</span></div>
+      <div><small>IP</small><span>${esc(d.host)}</span></div>
+      <div><small>MAC</small><span>${esc(d.mac || "?")}</span></div>
+    </div>
+    <p class="note">The device will switch networks and pick up a new IP.
+      If it can't join, it reverts to its current network on its own.</p>
+    <div class="actions">
+      <button class="ghost" id="cancel">Cancel</button>
+      <button class="primary" id="confirm">Confirm change</button>
+    </div>
+  </div>`;
+  dlg.showModal();
+  $("#cancel", dlg).addEventListener("click", () => dlg.close());
+  $("#confirm", dlg).addEventListener("click", () => { dlg.close(); migrate(d); });
+}
+
+function stepFactory(listEl) {
+  return (txt, cls = "active") => {
+    listEl.querySelectorAll(".active").forEach(li => li.classList.replace("active", "done"));
+    const li = document.createElement("li");
+    li.className = cls;
+    li.textContent = txt;
+    listEl.appendChild(li);
+    return li;
+  };
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function joinDevice(d) {
+  const res = await fetch(`/api/devices/${d.host}/wifi-join`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ssid: TARGET, password: cfg.password }),
+  });
+  if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+}
+
+async function countdown(li, prefix, secs) {
+  for (let s = secs; s > 0; s--) {
+    li.textContent = `${prefix} (${s}S) …`;
+    await sleep(1000);
+  }
+}
+
+async function migrate(d) {
+  openIp = d.host;
+  render();
+  const detail = $("#detail");
+  detail.innerHTML = `<h3>Moving ${esc(d.alias || d.host)} → ${esc(TARGET)}</h3><ul class="steps" id="steps"></ul>`;
+  const step = stepFactory($("#steps"));
+
+  step("SENDING WIFI JOIN COMMAND …");
+  try {
+    await joinDevice(d);
+  } catch (e) {
+    step("COMMAND FAILED: " + String(e).toUpperCase(), "bad");
+    return;
+  }
+
+  const waitLi = step("COMMAND SENT — DEVICE IS SWITCHING …");
+  await countdown(waitLi, "COMMAND SENT — DEVICE IS SWITCHING", 30);
+
+  step("LOOKING FOR THE DEVICE ON OTHER SUBNETS …");
+  try {
+    const res = await fetch(`/api/verify?mac=${encodeURIComponent(d.mac || "")}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      step("CAN'T VERIFY: " + String(data.detail || res.statusText).toUpperCase(), "bad");
+      return;
+    }
+    if (data.no_subnets) {
+      step("MOVED — BUT NO OTHER SUBNETS ARE KNOWN YET TO SEARCH", "done");
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="hint">If the destination is a separate VLAN, check your router's
+        client list for the device's new IP. If it reappears here on rescan, the join failed and it
+        reverted.</span>`;
+      $("#steps").appendChild(li);
+      return;
+    }
+    if (data.matched) {
+      step(`MOVED — ${data.matched.alias} IS NOW AT ${data.matched.host}`, "ok");
+      openIp = null;
+      setTimeout(loadDevices, REDUCED ? 0 : 1200);
+    } else {
+      step("NOT FOUND ON THE DESTINATION SUBNET YET", "bad");
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="hint">Check your router's client list for a new lease. The device may
+        still be switching — rescan in a minute. If it reappears on its old network, the join
+        failed and it reverted (wrong password, weak signal, or a model that ignores wifi join).</span>`;
+      $("#steps").appendChild(li);
+      const retry = document.createElement("button");
+      retry.textContent = "Rescan devices";
+      retry.addEventListener("click", () => { openIp = null; loadDevices(); });
+      detail.appendChild(retry);
+    }
+  } catch (e) {
+    step("VERIFY SWEEP FAILED: " + String(e).toUpperCase(), "bad");
+  }
+}
+
+/* ── move all ── */
+$("#moveAll").addEventListener("click", () => {
+  if (!settingsReady()) return;
+  const targets = devices.filter(d => !onTarget(d));
+  if (!targets.length) {
+    note(`All ${devices.length} devices are already on ${TARGET}. Nothing to move.`);
+    return;
+  }
+  const dlg = $("#pass");
+  dlg.innerHTML = `<div class="pass">
+    <div class="eyebrow">Confirm change · ${targets.length} devices</div>
+    <div class="legs">
+      <div class="leg"><small>From</small><strong>${esc(HOME)}</strong></div>
+      <span class="plane">→</span>
+      <div class="leg to"><small>To</small><strong>${esc(TARGET)}</strong></div>
+    </div>
+    <div class="facts">
+      <div><small>Devices</small><span>${targets.length}</span></div>
+      <div><small>Already there</small><span>${devices.length - targets.length}</span></div>
+    </div>
+    <p class="note">Join commands are sent one device at a time, then arrival is verified
+      in a single sweep. Devices that can't join revert on their own.</p>
+    <div class="actions">
+      <button class="ghost" id="cancel">Cancel</button>
+      <button class="primary" id="confirm">Confirm change (${targets.length} device${targets.length > 1 ? "s" : ""})</button>
+    </div>
+  </div>`;
+  dlg.showModal();
+  $("#cancel", dlg).addEventListener("click", () => dlg.close());
+  $("#confirm", dlg).addEventListener("click", () => { dlg.close(); bulkMigrate(targets); });
+});
+
+async function bulkMigrate(targets) {
+  const panel = $("#bulk");
+  panel.hidden = false;
+  panel.innerHTML = `<h3>Moving ${targets.length} devices → ${esc(TARGET)}</h3><ul class="steps" id="bulkSteps"></ul>`;
+  const step = stepFactory($("#bulkSteps"));
+  $("#moveAll").disabled = true;
+
+  let sent = [];
+  for (const d of targets) {
+    const li = step(`SENDING — ${(d.alias || d.host).toUpperCase()} …`);
+    try {
+      await joinDevice(d);
+      li.textContent = `SENT — ${(d.alias || d.host).toUpperCase()}`;
+      li.className = "done";
+      sent.push(d);
+    } catch (e) {
+      li.textContent = `FAILED — ${(d.alias || d.host).toUpperCase()}: ${String(e).toUpperCase()}`;
+      li.className = "bad";
+    }
+  }
+  if (!sent.length) { step("NO COMMANDS WENT THROUGH", "bad"); $("#moveAll").disabled = false; return; }
+
+  const waitLi = step("ALL COMMANDS SENT — DEVICES ARE SWITCHING …");
+  await countdown(waitLi, "ALL COMMANDS SENT — DEVICES ARE SWITCHING", 45);
+
+  step("LOOKING FOR THE DEVICES ON OTHER SUBNETS …");
+  try {
+    const res = await fetch(`/api/verify`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      step("CAN'T VERIFY: " + String(data.detail || res.statusText).toUpperCase(), "bad");
+      $("#moveAll").disabled = false;
+      return;
+    }
+    if (data.no_subnets) {
+      step(`${sent.length} COMMANDS SENT — BUT NO OTHER SUBNETS ARE KNOWN YET TO SEARCH`, "done");
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="hint">If the destination is a separate VLAN, check your router's
+        client list for the new leases. Devices reappearing here on rescan reverted.</span>`;
+      $("#bulkSteps").appendChild(li);
+      $("#moveAll").disabled = false;
+      return;
+    }
+    const byMac = new Map(data.devices.filter(x => x.mac).map(x => [x.mac.toLowerCase(), x]));
+    let ok = 0;
+    for (const d of sent) {
+      const m = d.mac && byMac.get(d.mac.toLowerCase());
+      if (m) { step(`MOVED — ${m.alias} IS NOW AT ${m.host}`, "ok"); ok++; }
+      else step(`NOT FOUND YET — ${d.alias || d.host}`, "bad");
+    }
+    step(`${ok}/${sent.length} CONFIRMED AT ${TARGET.toUpperCase()}`, ok === sent.length ? "ok" : "bad");
+    if (ok < sent.length) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="hint">Stragglers may still be switching — rescan in a minute.
+        Any device back on its old network reverted (wrong password, weak signal, or a model
+        that ignores wifi join).</span>`;
+      $("#bulkSteps").appendChild(li);
+    }
+    setTimeout(loadDevices, REDUCED ? 0 : 1500);
+  } catch (e) {
+    step("VERIFY SWEEP FAILED: " + String(e).toUpperCase(), "bad");
+  } finally {
+    $("#moveAll").disabled = false;
+  }
+}
+
+$("#rescan").addEventListener("click", loadDevices);
+initConfig();
+loadDevices();
+</script>
+</body>
+</html>

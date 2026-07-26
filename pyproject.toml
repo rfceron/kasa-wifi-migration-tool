@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "kasa-wifi-migration-tool"
+version = "1.0.0"
+description = "Move TP-Link Kasa devices to a new WiFi network from a web UI, no factory resets"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+authors = [{ name = "rfceron" }]
+requires-python = ">=3.11"
+keywords = ["kasa", "tp-link", "smart-home", "wifi", "iot", "vlan", "migration"]
+dependencies = [
+    "python-kasa>=0.10,<1",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+
+[project.urls]
+Homepage = "https://github.com/rfceron/kasa-wifi-migration-tool"
+
+[project.scripts]
+kasa-wifi = "kasa_wifi_migration_tool.app:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["kasa_wifi_migration_tool"]

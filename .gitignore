@@ -1,0 +1,24 @@
+# local state — device inventory cache (and legacy files that may hold secrets)
+known_devices.json
+known_iot.json
+config.json
+
+# python
+.venv/
+venv/
+__pycache__/
+*.pyc
+dist/
+build/
+*.egg-info/
+
+# editors / os
+.DS_Store
+.idea/
+.vscode/
+
+# assistant/local tooling — never publish
+CLAUDE.md
+AGENTS.md
+.claude/
+*.log

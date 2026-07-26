@@ -51,10 +51,6 @@
   }
   .route .route-to { color: var(--orange); }
   .route .arrow { color: var(--dim); font-weight: 400; padding: 0 0.35em; }
-  .clock {
-    font-family: var(--mono); font-size: 1.35rem; color: var(--dim);
-    font-variant-numeric: tabular-nums;
-  }
 
   button {
     font-family: var(--sans); font-size: 0.85rem; font-weight: 500;
@@ -76,7 +72,7 @@
   }
   button.icon svg { display: block; }
   @media (prefers-reduced-motion: no-preference) {
-    button.icon.spinning svg { animation: spin 0.9s linear infinite; }
+    button.icon.spinning svg, #rescan.spinning svg { animation: spin 0.9s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
   }
 
@@ -94,7 +90,7 @@
 
   /* ── WiFi settings bar (the top menu) ───────────── */
   .controls {
-    display: flex; align-items: flex-end; gap: 1.25rem; flex-wrap: wrap;
+    display: flex; align-items: stretch; gap: 1.25rem; flex-wrap: wrap;
     background: var(--panel); border: 1px solid var(--line);
     border-radius: 10px; padding: 0.9rem 1.1rem 1rem; margin-bottom: 1.1rem;
     position: relative; overflow: hidden;
@@ -103,13 +99,22 @@
     content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
     background: linear-gradient(90deg, var(--purple-deep), var(--orange));
   }
-  .ctl { display: grid; gap: 0.35rem; }
-  .ctl label {
-    font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.25em;
-    color: var(--purple); text-transform: uppercase;
+  .group {
+    flex: 1 1 0; min-width: 21rem;
+    display: flex; flex-direction: column;
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 0.65rem 0.85rem 0.75rem; background: rgba(255, 255, 255, 0.015);
   }
+  .group-title {
+    font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.25em;
+    color: var(--purple); text-transform: uppercase; margin-bottom: 0.5rem;
+  }
+  .group-title .opt { color: var(--dim); letter-spacing: 0.08em; text-transform: none; }
+  .group-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .group-status { font-size: 0.75rem; color: var(--dim); margin-top: auto; padding-top: 0.5rem; }
+  .group-status .ok { color: var(--green); }
   .ctl-row { display: flex; gap: 0.5rem; align-items: center; }
-  #dest { min-width: 12rem; }
+  #dest { width: 17rem; }
   .saved { font-family: var(--mono); font-size: 0.82rem; color: var(--dim); padding: 0.5rem 0; }
   .saved b { color: var(--green); font-weight: 600; }
   .controls .spacer { flex: 1; }
@@ -117,12 +122,14 @@
   .ctl-note.err { color: var(--red); }
   .controls.attention { animation: pulse 0.9s ease-out 2; }
   @keyframes pulse { 0% { border-color: var(--orange); } 100% { border-color: var(--line); } }
-  .account-row {
-    width: 100%; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
-    border-top: 1px dashed var(--line); padding-top: 0.8rem;
+  #rescan {
+    flex-basis: 100%; display: flex; gap: 0.5rem;
+    align-items: center; justify-content: center; padding: 0.6rem;
+    background: var(--green); border-color: var(--green);
+    color: #06130b; font-weight: 600;
   }
-  .account-row .hint { margin: 0; flex-basis: 100%; }
-  #acctToggle .ok { color: var(--green); }
+  #rescan:hover { background: #4de392; }
+  #rescan svg { display: block; }
 
   .subhead {
     display: flex; justify-content: space-between; align-items: center;
@@ -256,41 +263,38 @@
       <div class="eyebrow">WiFi migration</div>
       <div class="route"><span id="routeFrom">This network</span><span class="arrow">→</span><span class="route-to" id="routeTo">…</span></div>
     </div>
-    <div class="clock" id="clock">--:--:--</div>
   </header>
 
   <div class="controls" id="controls">
-    <div class="ctl">
-      <label for="dest">Destination WiFi</label>
-      <div class="ctl-row">
+    <div class="group">
+      <div class="group-title">Destination WiFi</div>
+      <div class="group-row">
         <select id="dest"></select>
         <button class="icon" id="listWifis" aria-label="Scan for WiFi networks"
           title="Scan the air for every visible network (asks one of your devices)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
+        <span class="ctl-row" id="pwArea"></span>
+        <button id="saveWifi" title="Saves these WiFi settings in this browser — does NOT move any device">Save WiFi</button>
       </div>
+      <div class="group-status">Saved in this browser. Nothing moves until you press Move.</div>
     </div>
-    <div class="ctl">
-      <label>Password</label>
-      <div class="ctl-row" id="pwArea"></div>
+    <div class="group">
+      <div class="group-title">TP-Link account <span class="opt">· only for newer Kasa / Tapo devices</span></div>
+      <div class="group-row">
+        <input type="text" id="acctUser" placeholder="account email" autocomplete="off" style="width:12rem"
+          title="The same email and password you use in the Kasa/Tapo app">
+        <input type="password" id="acctPw" placeholder="password" autocomplete="off" style="width:8.5rem">
+        <button id="acctSave">Save account</button>
+        <button class="ghost" id="acctForget" hidden>Forget</button>
+      </div>
+      <div class="group-status" id="acctStatus"></div>
     </div>
-    <button id="saveWifi" title="Saves these WiFi settings in this browser — does NOT move any device">Save WiFi</button>
-    <button class="ghost" id="acctToggle" title="Only needed for newer Kasa and Tapo devices that require a TP-Link login">TP-Link account</button>
-    <span class="spacer"></span>
-    <button class="icon" id="rescan" aria-label="Rescan devices" title="Rescan the network for devices">
+    <button id="rescan" title="Look for devices again">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      Rescan
     </button>
-    <span class="ctl-note" id="ctlNote">Save WiFi only stores the settings in this browser — nothing moves until you press Move.</span>
-    <div class="account-row" id="acctRow" hidden>
-      <input type="text" id="acctUser" placeholder="TP-Link account email" autocomplete="off" style="width:14rem">
-      <input type="password" id="acctPw" placeholder="account password" autocomplete="off" style="width:11rem">
-      <button id="acctSave">Save account</button>
-      <button class="ghost" id="acctForget">Forget</button>
-      <p class="hint">Newer Kasa and Tapo devices only talk to the tool after a TP-Link login — the same
-        email and password as the Kasa/Tapo app. Kept only for this browser session (closing the tab
-        forgets it) and sent only to your devices. If those devices still don't appear after saving,
-        re-check the spelling (both are case-sensitive).</p>
-    </div>
+    <span class="ctl-note" id="ctlNote"></span>
   </div>
 
   <div class="subhead">
@@ -343,11 +347,6 @@ let hostPrefix = null;           // e.g. "192.168.10." — the app machine's /24
 let editingPw = false;
 let devices = [];
 let openIp = null;               // row with a migration progress panel
-
-/* ── clock ── */
-setInterval(() => {
-  $("#clock").textContent = new Date().toLocaleTimeString("en-GB");
-}, 1000);
 
 /* ── split-flap text ── */
 function flap(text, cls = "") {
@@ -434,7 +433,9 @@ async function scanNetworks() {
     dest.innerHTML = "";
     if (!TARGET) dest.add(new Option("— select a network —", "", true, true));
     for (const n of data.networks) {
-      dest.add(new Option(`${n.ssid}  (${n.rssi ?? "?"} dBm)`, n.ssid));
+      const strength = n.rssi != null ? `  (${n.rssi} dBm)`
+        : n.signal_level != null ? `  (signal ${n.signal_level}/3)` : "";
+      dest.add(new Option(n.ssid + strength, n.ssid));
     }
     if (TARGET && [...dest.options].some(o => o.value === TARGET)) dest.value = TARGET;
     note(TARGET
@@ -451,6 +452,7 @@ $("#listWifis").addEventListener("click", scanNetworks);
 
 $("#dest").addEventListener("change", () => {
   const v = $("#dest").value;
+  $("#routeTo").textContent = v || TARGET || "pick a destination";
   if (v && v !== TARGET) {
     note(`${v} selected — press Save WiFi to apply. Nothing moves until you press Move.`);
   }
@@ -477,6 +479,8 @@ $("#saveWifi").addEventListener("click", () => {
 
 /* ── device list ── */
 async function loadDevices() {
+  const btn = $("#rescan");
+  btn.disabled = true; btn.classList.add("spinning");
   $("#rows").innerHTML = `<div class="loading">SCANNING …</div>`;
   try {
     const res = await fetch("/api/devices");
@@ -494,9 +498,12 @@ async function loadDevices() {
         : "The network name appears here once devices on this subnet report which WiFi they're on";
     }
     render();
+    if (TARGET) note(`${devices.length} device${devices.length === 1 ? "" : "s"} on the board.`);
   } catch (e) {
     $("#rows").innerHTML = `<div class="empty">DISCOVERY FAILED — IS THE SERVER ON THE RIGHT NETWORK?<br><br>
       <span class="err">${esc(String(e))}</span></div>`;
+  } finally {
+    btn.disabled = false; btn.classList.remove("spinning");
   }
 }
 
@@ -794,9 +801,11 @@ async function bulkMigrate(targets) {
 
 /* ── TP-Link account (only needed for newer Kasa/Tapo devices) ── */
 function renderAccount() {
-  const t = $("#acctToggle");
-  t.innerHTML = account ? `TP-Link account <span class="ok">✓</span>` : "TP-Link account";
   $("#acctUser").value = account?.username || "";
+  $("#acctForget").hidden = !account;
+  $("#acctStatus").innerHTML = account
+    ? `Saved for this session <span class="ok">✓</span> — closing the tab forgets it.`
+    : `Only needed if some of your devices don't appear on the board.`;
 }
 
 async function pushAccount() {
@@ -807,11 +816,6 @@ async function pushAccount() {
     });
   } catch { /* server not up yet; discovery will simply skip locked devices */ }
 }
-
-$("#acctToggle").addEventListener("click", () => {
-  const row = $("#acctRow");
-  row.hidden = !row.hidden;
-});
 
 $("#acctSave").addEventListener("click", async () => {
   const username = $("#acctUser").value.trim();
@@ -824,7 +828,6 @@ $("#acctSave").addEventListener("click", async () => {
   acctStore.save(account);
   await pushAccount();
   renderAccount();
-  $("#acctRow").hidden = true;
   note("TP-Link account saved — rescanning for devices that need it…");
   loadDevices();
 });

@@ -241,7 +241,7 @@ async def wifi_networks():
             item = n.__dict__ if hasattr(n, "__dict__") else dict(n)
             ssid = item.get("ssid") or ""
             if ssid and (ssid not in seen or (item.get("rssi") or -999) > (seen[ssid].get("rssi") or -999)):
-                seen[ssid] = {"ssid": ssid, "rssi": item.get("rssi")}
+                seen[ssid] = {"ssid": ssid, "rssi": item.get("rssi"), "signal_level": item.get("signal_level")}
         return {
             "networks": sorted(seen.values(), key=lambda n: n.get("rssi") or -999, reverse=True),
             "scanned_by": dev.alias,

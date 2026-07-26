@@ -61,9 +61,7 @@ The app is not code-signed, so your computer will ask for a one-time approval:
 - **Windows** shows a SmartScreen notice: click **More info**, then
   **Run anyway**.
 
-The app creates one small file (`known_devices.json`) next to wherever it
-runs. Intel Macs are not covered by the prebuilt app; use the Python route
-below.
+Intel Macs are not covered by the prebuilt app; use the Python route below.
 
 ### For Python users
 
@@ -131,9 +129,9 @@ The tool keeps working after devices cross VLANs, with two requirements on your 
   author has primarily exercised the classic Kasa models listed above.
 - `DISCOVERY_TARGET` env var overrides the discovery broadcast address
   (default `255.255.255.255`) for multihomed machines.
-- The tool writes one file in the directory you run it from: `known_devices.json`,
-  a cache of device IPs seen on other subnets. Your WiFi password is kept in the
-  browser's localStorage only.
+- The tool keeps one cache file, `~/.kasa-wifi/known_devices.json`, remembering
+  device IPs seen on other subnets so they stay visible across restarts. Your
+  WiFi password is kept in the browser's localStorage only.
 
 ## License & credits
 

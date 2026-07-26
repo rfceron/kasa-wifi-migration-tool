@@ -31,14 +31,14 @@ TP-Link account credentials (see notes below). Tapo cameras are not supported.
   network on its own, which is the safety net that makes this low-risk.
 - **Automatic verification**: after a move the tool searches for the device on other
   known subnets and reports its new IP.
-- **No cloud, no account**: everything is local network traffic (classic Kasa
-  devices; newest KLAP-firmware devices may need TP-Link credentials, see below).
+- **Fully local**: everything stays on your own network (classic Kasa devices;
+  newest KLAP-firmware devices may need TP-Link credentials, see below).
 
 ## Install & run
 
 Run it on a computer connected to the same network as the devices.
 
-### Easiest: download the app (no Python needed)
+### Easiest: download the app
 
 1. Go to the [latest release](https://github.com/rfceron/kasa-wifi-migration-tool/releases/latest).
 2. Download the file for your system:

@@ -125,9 +125,11 @@ The tool keeps working after devices cross VLANs, with two requirements on your 
 - Tapo devices and newest-firmware Kasa devices (KLAP protocol) only talk to the tool
   after a TP-Link login. Click **TP-Link account** in the settings bar and enter the
   same email and password you use in the Kasa/Tapo app; those devices then appear and
-  move like any other. (Headless alternative: `KASA_USERNAME` / `KASA_PASSWORD` env
-  vars.) The WiFi-change commands are implemented for them in python-kasa, though this
-  tool's author has primarily exercised the classic Kasa models listed above.
+  move like any other. The login is kept only for the current browser session
+  (closing the tab forgets it) and only in the server's memory, never on disk.
+  (Headless alternative: `KASA_USERNAME` / `KASA_PASSWORD` env vars.) The WiFi-change
+  commands are implemented for them in python-kasa, though this tool's author has
+  primarily exercised the classic Kasa models listed above.
 - `DISCOVERY_TARGET` env var overrides the discovery broadcast address
   (default `255.255.255.255`) for multihomed machines.
 - The tool keeps one cache file, `~/.kasa-wifi/known_devices.json`, remembering

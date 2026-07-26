@@ -51,12 +51,19 @@ Run it on a computer connected to the same network as the devices.
 
 3. Open it. Your browser opens the tool automatically.
 
-The app is not code-signed, so your OS will warn you the first time:
-on **macOS**, right-click the file and choose *Open* (or allow it under
-System Settings, Privacy & Security, *Open Anyway*); on **Windows**, click
-*More info*, then *Run anyway*. The app creates one small file
-(`known_devices.json`) next to wherever it runs. Intel Macs are not covered
-by the prebuilt app; use the Python route below.
+The app is not code-signed, so your computer will ask for a one-time approval:
+
+- **macOS** blocks the first open with *"Apple could not verify kasa-wifi is
+  free of malware"*. Click **Done** (not *Move to Trash*), then go to
+  **System Settings → Privacy & Security**, scroll down to the message about
+  kasa-wifi, and click **Open Anyway**. Open the app again and confirm. From
+  then on it opens normally.
+- **Windows** shows a SmartScreen notice: click **More info**, then
+  **Run anyway**.
+
+The app creates one small file (`known_devices.json`) next to wherever it
+runs. Intel Macs are not covered by the prebuilt app; use the Python route
+below.
 
 ### For Python users
 

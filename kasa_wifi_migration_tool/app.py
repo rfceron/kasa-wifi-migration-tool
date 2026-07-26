@@ -43,9 +43,11 @@ STATE_DIR = Path.home() / ".kasa-wifi"
 STATE_FILE = STATE_DIR / "known_devices.json"
 LEGACY_FILES = (Path.cwd() / "known_devices.json", Path.cwd() / "known_iot.json")
 
-CREDENTIALS = None
+# TP-Link account credentials, needed only for newer KLAP/Tapo devices.
+# Seeded from env, updatable at runtime via POST /api/credentials.
+_credentials: Credentials | None = None
 if os.environ.get("KASA_USERNAME"):
-    CREDENTIALS = Credentials(os.environ["KASA_USERNAME"], os.environ.get("KASA_PASSWORD", ""))
+    _credentials = Credentials(os.environ["KASA_USERNAME"], os.environ.get("KASA_PASSWORD", ""))
 
 app = FastAPI(title="kasa-wifi-migration-tool")
 
@@ -153,7 +155,7 @@ async def _updated(dev: Device) -> Device | None:
 
 async def _probe(ip: str, timeout: int = 3) -> Device | None:
     try:
-        dev = await Discover.discover_single(ip, discovery_timeout=timeout, credentials=CREDENTIALS)
+        dev = await Discover.discover_single(ip, discovery_timeout=timeout, credentials=_credentials)
         if dev is None:
             return None
         return await _updated(dev)
@@ -170,7 +172,7 @@ async def _serialize_all(devs: list[Device]) -> list[dict]:
 async def list_devices():
     """Broadcast-discover the local network plus unicast-probe known device IPs."""
     found = await Discover.discover(
-        target=DISCOVERY_TARGET, discovery_timeout=5, credentials=CREDENTIALS
+        target=DISCOVERY_TARGET, discovery_timeout=5, credentials=_credentials
     )
     updated = await asyncio.gather(*(_updated(d) for d in found.values()))
     devices = {d.host: d for d in updated if d is not None}
@@ -231,6 +233,31 @@ async def wifi_networks():
             "scanned_by": dev.alias,
         }
     raise HTTPException(502, "No device answered a wifi scan — rescan the network first")
+
+
+class CredentialsRequest(BaseModel):
+    username: str | None = None
+    password: str | None = None
+
+
+@app.get("/api/credentials")
+async def get_credentials():
+    """Whether a TP-Link account is configured. The secret itself is never returned."""
+    return {"configured": _credentials is not None}
+
+
+@app.post("/api/credentials")
+async def set_credentials(req: CredentialsRequest):
+    """Set (or clear, with empty fields) the TP-Link account used for KLAP/Tapo devices."""
+    global _credentials
+    if req.username and req.password:
+        _credentials = Credentials(req.username, req.password)
+        log.info("TP-Link account configured for %s", req.username)
+    else:
+        _credentials = None
+        log.info("TP-Link account cleared")
+    _devices.clear()  # drop cached connections so the next scan uses the new login
+    return {"configured": _credentials is not None}
 
 
 class JoinRequest(BaseModel):

@@ -117,6 +117,12 @@
   .ctl-note.err { color: var(--red); }
   .controls.attention { animation: pulse 0.9s ease-out 2; }
   @keyframes pulse { 0% { border-color: var(--orange); } 100% { border-color: var(--line); } }
+  .account-row {
+    width: 100%; display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap;
+    border-top: 1px dashed var(--line); padding-top: 0.8rem;
+  }
+  .account-row .hint { margin: 0; flex-basis: 100%; }
+  #acctToggle .ok { color: var(--green); }
 
   .subhead {
     display: flex; justify-content: space-between; align-items: center;
@@ -269,11 +275,21 @@
       <div class="ctl-row" id="pwArea"></div>
     </div>
     <button id="saveWifi" title="Saves these WiFi settings in this browser — does NOT move any device">Save WiFi</button>
+    <button class="ghost" id="acctToggle" title="Only needed for newer Kasa and Tapo devices that require a TP-Link login">TP-Link account</button>
     <span class="spacer"></span>
     <button class="icon" id="rescan" aria-label="Rescan devices" title="Rescan the network for devices">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
     </button>
     <span class="ctl-note" id="ctlNote">Save WiFi only stores the settings in this browser — nothing moves until you press Move.</span>
+    <div class="account-row" id="acctRow" hidden>
+      <input type="text" id="acctUser" placeholder="TP-Link account email" autocomplete="off" style="width:14rem">
+      <input type="password" id="acctPw" placeholder="account password" autocomplete="off" style="width:11rem">
+      <button id="acctSave">Save account</button>
+      <button class="ghost" id="acctForget">Forget</button>
+      <p class="hint">Newer Kasa and Tapo devices only talk to the tool after a TP-Link login — the same
+        email and password as the Kasa/Tapo app. Kept in this browser; sent only to your devices.
+        If those devices still don't appear after saving, re-check the spelling (both are case-sensitive).</p>
+    </div>
   </div>
 
   <div class="subhead">
@@ -309,7 +325,7 @@ const store = {
   load() { try { return JSON.parse(localStorage.getItem("kasa-wifi") || "{}"); } catch { return {}; } },
   save(c) { localStorage.setItem("kasa-wifi", JSON.stringify(c)); },
 };
-let cfg = store.load();          // {ssid, password, subnet}
+let cfg = store.load();          // {ssid, password, account: {username, password}}
 let TARGET = cfg.ssid || null;
 let HOME = "This network";       // origin label, refined once the server reports its IP
 let hostPrefix = null;           // e.g. "192.168.10." — the app machine's /24, for spotting moved devices
@@ -764,9 +780,57 @@ async function bulkMigrate(targets) {
   }
 }
 
+/* ── TP-Link account (only needed for newer Kasa/Tapo devices) ── */
+function renderAccount() {
+  const t = $("#acctToggle");
+  t.innerHTML = cfg.account ? `TP-Link account <span class="ok">✓</span>` : "TP-Link account";
+  $("#acctUser").value = cfg.account?.username || "";
+}
+
+async function pushAccount() {
+  try {
+    await fetch("/api/credentials", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cfg.account || {}),
+    });
+  } catch { /* server not up yet; discovery will simply skip locked devices */ }
+}
+
+$("#acctToggle").addEventListener("click", () => {
+  const row = $("#acctRow");
+  row.hidden = !row.hidden;
+});
+
+$("#acctSave").addEventListener("click", async () => {
+  const username = $("#acctUser").value.trim();
+  const password = $("#acctPw").value;
+  if (!username || !password) {
+    note("Enter the TP-Link account email and password, then Save account.", true);
+    return;
+  }
+  cfg.account = { username, password };
+  store.save(cfg);
+  await pushAccount();
+  renderAccount();
+  $("#acctRow").hidden = true;
+  note("TP-Link account saved — rescanning for devices that need it…");
+  loadDevices();
+});
+
+$("#acctForget").addEventListener("click", async () => {
+  delete cfg.account;
+  store.save(cfg);
+  $("#acctPw").value = "";
+  await pushAccount();
+  renderAccount();
+  note("TP-Link account forgotten.");
+  loadDevices();
+});
+
 $("#rescan").addEventListener("click", loadDevices);
 initConfig();
-loadDevices();
+renderAccount();
+(cfg.account ? pushAccount() : Promise.resolve()).then(loadDevices);
 </script>
 </body>
 </html>

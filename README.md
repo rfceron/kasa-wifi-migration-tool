@@ -36,7 +36,31 @@ TP-Link account credentials (see notes below). Tapo cameras are not supported.
 
 ## Install & run
 
-Requires Python 3.11+ and a machine on the same network as the devices.
+Run it on a computer connected to the same network as the devices.
+
+### Easiest: download the app (no Python needed)
+
+1. Go to the [latest release](https://github.com/rfceron/kasa-wifi-migration-tool/releases/latest).
+2. Download the file for your system:
+
+   | System | File |
+   |---|---|
+   | macOS (Apple Silicon) | `kasa-wifi-macos.zip` (unzip, then open `kasa-wifi`) |
+   | Windows | `kasa-wifi-windows.exe` |
+   | Linux | `kasa-wifi-linux.zip` (unzip, then run `./kasa-wifi`) |
+
+3. Open it. Your browser opens the tool automatically.
+
+The app is not code-signed, so your OS will warn you the first time:
+on **macOS**, right-click the file and choose *Open* (or allow it under
+System Settings, Privacy & Security, *Open Anyway*); on **Windows**, click
+*More info*, then *Run anyway*. The app creates one small file
+(`known_devices.json`) next to wherever it runs. Intel Macs are not covered
+by the prebuilt app; use the Python route below.
+
+### For Python users
+
+Requires Python 3.11+.
 
 **Run without installing** (with [uv](https://docs.astral.sh/uv/) or
 [pipx](https://pipx.pypa.io/)):

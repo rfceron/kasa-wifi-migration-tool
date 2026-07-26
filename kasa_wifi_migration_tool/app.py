@@ -6,8 +6,8 @@ UI:   http://localhost:8484
 The server is stateless about your network: destination SSID and password are asked
 for in the UI and cached in the browser (localStorage). Each device is asked which
 SSID it is currently on, so status needs no configuration. The only file written is
-known_devices.json — a cache of device IPs seen on other subnets, which also feeds
-the automatic post-move verification sweep.
+~/.kasa-wifi/known_devices.json — a cache of device IPs seen on other subnets, which
+also feeds the automatic post-move verification sweep.
 
 Optional env:
   DISCOVERY_TARGET — discovery broadcast address (default 255.255.255.255)
@@ -37,9 +37,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s
 
 DISCOVERY_TARGET = os.environ.get("DISCOVERY_TARGET", "255.255.255.255")
 
-# device-IP cache lives in the directory the tool is run from
-STATE_FILE = Path.cwd() / "known_devices.json"
-LEGACY_STATE_FILE = Path.cwd() / "known_iot.json"
+# device-IP cache lives in the user's home folder so it survives no matter
+# where the app is launched from; older versions wrote it to the working dir
+STATE_DIR = Path.home() / ".kasa-wifi"
+STATE_FILE = STATE_DIR / "known_devices.json"
+LEGACY_FILES = (Path.cwd() / "known_devices.json", Path.cwd() / "known_iot.json")
 
 CREDENTIALS = None
 if os.environ.get("KASA_USERNAME"):
@@ -67,13 +69,18 @@ def _local_ip() -> str | None:
 
 
 def _load_known() -> set[str]:
-    for f in (STATE_FILE, LEGACY_STATE_FILE):
-        if f.exists():
-            return set(json.loads(f.read_text()))
-    return set()
+    ips: set[str] = set()
+    for f in (STATE_FILE, *LEGACY_FILES):
+        try:
+            if f.exists():
+                ips |= set(json.loads(f.read_text()))
+        except Exception:
+            continue
+    return ips
 
 
 def _save_known(ips: set[str]) -> None:
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
     STATE_FILE.write_text(json.dumps(sorted(ips)))
 
 
@@ -137,6 +144,10 @@ async def _updated(dev: Device) -> Device | None:
         return dev
     except Exception as exc:
         log.warning("update failed for %s: %s", dev.host, exc)
+        try:
+            await dev.disconnect()
+        except Exception:
+            pass
         return None
 
 
